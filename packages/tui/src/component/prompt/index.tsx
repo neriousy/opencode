@@ -842,14 +842,23 @@ export function Prompt(props: PromptProps) {
   }
 
   // Undo restores a deleted chip's mark, with its data, after its part left the prompt.
-  function rebindChip(prompt: PromptInfo, data: ChipData | undefined): PromptPartRef | undefined {
+  function rebindChip(
+    prompt: PromptInfo,
+    data: ChipData | undefined,
+    claimed: readonly NonNullable<PromptInfo["files"]>[number][],
+  ): PromptPartRef | undefined {
     const copy = <T extends { mention?: object }>(part: T) => ({
       ...part,
       mention: part.mention && { ...part.mention },
     })
-    // A second chip for an attached file moves the first part's mention instead of adding one.
-    if (data?.file && !prompt.files?.some((file) => file.uri === data.file?.uri))
+    // Chips for the same file share one part: the first live chip in this pass claims it, later ones are skipped.
+    if (data?.file) {
+      const uri = data.file.uri
+      if (claimed.some((file) => file.uri === uri)) return
+      const index = prompt.files?.findIndex((file) => file.uri === uri && file.mention?.text) ?? -1
+      if (index !== -1) return { type: "file", index }
       return { type: "file", index: (prompt.files ??= []).push(copy(data.file)) - 1 }
+    }
     if (data?.agent) return { type: "agent", index: (prompt.agents ??= []).push(copy(data.agent)) - 1 }
     if (data?.skill) return { type: "skill", index: (prompt.skills ??= []).push(copy(data.skill)) - 1 }
   }
@@ -879,11 +888,11 @@ export function Prompt(props: PromptProps) {
             })
             continue
           }
-          const ref = draft.extmarkToPart.get(extmark.id) ?? rebindChip(draft.prompt, extmark.data)
+          const ref = draft.extmarkToPart.get(extmark.id) ?? rebindChip(draft.prompt, extmark.data, files)
           if (!ref) continue
           if (ref.type === "file") {
             const part = draft.prompt.files?.[ref.index]
-            if (!part?.mention) continue
+            if (!part?.mention || files.includes(part)) continue
             part.mention.start = extmark.start
             part.mention.end = extmark.end
             files.push(part)

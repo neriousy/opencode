@@ -206,6 +206,13 @@ export function Autocomplete(props: {
     props.setPrompt((draft) => {
       if (part.type === "file") {
         const files = (draft.files ??= [])
+        // Set the mention before reusing an existing part: the chip's data holds this part, and undo or deleting
+        // the other chip rebinds it from that data, which must not become a mentionless attachment.
+        if (part.value.mention) {
+          part.value.mention.start = extmarkStart
+          part.value.mention.end = extmarkEnd
+          part.value.mention.text = virtualText
+        }
         const existingIndex = files.findIndex((file) => file.uri === part.value.uri)
         if (existingIndex !== -1) {
           const existing = files[existingIndex]
@@ -215,11 +222,6 @@ export function Autocomplete(props: {
             existing.mention.text = virtualText
           }
           return
-        }
-        if (part.value.mention) {
-          part.value.mention.start = extmarkStart
-          part.value.mention.end = extmarkEnd
-          part.value.mention.text = virtualText
         }
         const index = files.length
         files.push(part.value)
