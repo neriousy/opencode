@@ -480,8 +480,12 @@ fn collapse_tail(output: &str, max_lines: usize, max_chars: usize) -> String {
     if lines.len() <= max_lines && output.chars().count() <= max_chars {
         return output.to_owned();
     }
-    let count = lines.len().saturating_sub(max_lines.saturating_sub(1)).max(1);
-    let label = format!("({count} earlier {})", if count == 1 { "line" } else { "lines" });
+    let count = lines.len().saturating_sub(max_lines.saturating_sub(1));
+    let label = match count {
+        0 => "(earlier output omitted)".to_owned(),
+        1 => "(1 earlier line)".to_owned(),
+        _ => format!("({count} earlier lines)"),
+    };
     if max_lines <= 1 {
         return label;
     }
@@ -514,5 +518,22 @@ mod tests {
         output.finish((vec!["😀".into(), rest.clone()], 1, false));
         assert!(output.truncated);
         assert_eq!(output.text, rest);
+    }
+
+    // Only characters of the one output line are clipped, so no earlier line is hidden.
+    #[test]
+    fn one_long_line_counts_no_earlier_line() {
+        let collapsed = collapse_shell_output("$ print", &format!("{}END-OF-LINE", "a".repeat(1300)), 10, 920);
+        assert!(collapsed.overflow);
+        assert!(collapsed.output.starts_with("(earlier output omitted)\n"));
+        assert!(collapsed.output.ends_with("END-OF-LINE"));
+    }
+
+    #[test]
+    fn dropped_lines_are_counted() {
+        let output = (1..=20).map(|index| format!("line {index}")).collect::<Vec<_>>().join("\n");
+        let collapsed = collapse_shell_output("$ print", &output, 10, 1_000);
+        assert!(collapsed.output.starts_with("(13 earlier lines)\n"));
+        assert!(collapsed.output.ends_with("line 20"));
     }
 }
