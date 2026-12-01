@@ -480,8 +480,12 @@ fn collapse_tail(output: &str, max_lines: usize, max_chars: usize) -> String {
     if lines.len() <= max_lines && output.chars().count() <= max_chars {
         return output.to_owned();
     }
-    let count = lines.len().saturating_sub(max_lines.saturating_sub(1)).max(1);
-    let label = format!("({count} earlier {})", if count == 1 { "line" } else { "lines" });
+    let count = lines.len().saturating_sub(max_lines.saturating_sub(1));
+    let label = match count {
+        0 => "(earlier output omitted)".to_owned(),
+        1 => "(1 earlier line)".to_owned(),
+        _ => format!("({count} earlier lines)"),
+    };
     if max_lines <= 1 {
         return label;
     }
@@ -504,6 +508,14 @@ mod tests {
         let mut output = Output::default();
         output.finish((vec!["ok\u{1b}(B\u{1b}[mdone".into()], 1, false));
         assert_eq!(output.text, "okdone");
+    }
+
+    // Clipping characters from one long line hides no earlier line.
+    #[test]
+    fn the_tail_of_one_long_line_counts_no_earlier_line() {
+        let output = format!("{}END", "a".repeat(100));
+        assert_eq!(collapse_tail(&output, 4, 40), format!("(earlier output omitted)\n{}END", "a".repeat(12)));
+        assert_eq!(collapse_tail("1\n2\n3\n4\n5", 3, 1_000), "(3 earlier lines)\n4\n5");
     }
 
     // The cap falls between the emoji's surrogate halves.
