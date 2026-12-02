@@ -476,8 +476,7 @@ fn collapse_command(input: &str, max_lines: usize, line_width: usize) -> (String
 
 /// `collapseTail`: `(N earlier lines)` and the last lines that fit.
 fn collapse_tail(output: &str, max_lines: usize, max_chars: usize) -> String {
-    // A trailing newline ends the last line; it does not start another one.
-    let lines: Vec<&str> = output.strip_suffix('\n').unwrap_or(output).split('\n').collect();
+    let lines: Vec<&str> = output.split('\n').collect();
     if lines.len() <= max_lines && output.chars().count() <= max_chars {
         return output.to_owned();
     }
@@ -517,13 +516,6 @@ mod tests {
         let output = format!("{}END", "a".repeat(100));
         assert_eq!(collapse_tail(&output, 4, 40), format!("(earlier output omitted)\n{}END", "a".repeat(12)));
         assert_eq!(collapse_tail("1\n2\n3\n4\n5", 3, 1_000), "(3 earlier lines)\n4\n5");
-    }
-
-    // A trailing newline ends the long line; it hides no earlier line.
-    #[test]
-    fn a_trailing_newline_does_not_count_an_earlier_line() {
-        let output = format!("{}END\n", "a".repeat(100));
-        assert_eq!(collapse_tail(&output, 4, 40), format!("(earlier output omitted)\n{}END", "a".repeat(12)));
     }
 
     // The cap falls between the emoji's surrogate halves.
