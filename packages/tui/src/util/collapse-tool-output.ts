@@ -81,7 +81,8 @@ function collapseShellCommand(input: string, maxLines: number, lineWidth: number
 }
 
 function collapseTail(output: string, maxLines: number, maxChars: number) {
-  const lines = output.split("\n")
+  // A trailing newline ends the last line; it does not start another one.
+  const lines = (output.endsWith("\n") ? output.slice(0, -1) : output).split("\n")
   if (lines.length <= maxLines && Array.from(output).length <= maxChars) return output
 
   const count = lines.length - Math.max(0, maxLines - 1)
