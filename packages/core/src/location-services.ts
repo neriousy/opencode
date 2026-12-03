@@ -242,7 +242,21 @@ export function buildLocationServiceMap(
         reload: Effect.gen(function* () {
           const keys = yield* cached
           yield* evictAll(keys)
-          yield* LocationServiceMap.settle(keys.map(contextEffect))
+          // A Location whose directory was deleted stays evicted; it must not fail the reload for the others.
+          yield* LocationServiceMap.settle(
+            keys.map((key) =>
+              contextEffect(key).pipe(
+                Effect.catchTag("FileSystem.DirectoryNotFoundError", (error) =>
+                  Effect.logWarning("skipping reload of missing location", {
+                    directory: key.ref.directory,
+                    workspaceID: key.ref.workspaceID,
+                    instance: key.instance?.key,
+                    error: error.message,
+                  }),
+                ),
+              ),
+            ),
+          )
         }),
         keys: Effect.map(cached, (keys) => Array.from(MutableHashSet.fromIterable(keys.map((key) => key.ref)))),
         has: (ref) => {

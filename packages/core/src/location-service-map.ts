@@ -21,7 +21,7 @@ export interface Interface {
   ) => Effect.Effect<readonly Context.Context<Instance.Services>[], never, Scope.Scope>
   /** Shuts down every instance cached at the Location, its private instances included. */
   readonly invalidate: (ref: Location.Ref) => Effect.Effect<void>
-  /** Rebuilds every cached instance, letting all builds settle even if one fails. */
+  /** Rebuilds every cached instance, letting all builds settle even if one fails; drops instances whose directory is gone. */
   readonly reload: Effect.Effect<void, Instance.Error>
   /** The Locations with any cached instance, each once. */
   readonly keys: Effect.Effect<readonly Location.Ref[]>

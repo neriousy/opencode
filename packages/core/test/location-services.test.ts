@@ -1,4 +1,5 @@
 import { describe, expect } from "bun:test"
+import fs from "fs/promises"
 import { Cause, Context, Deferred, Effect, Exit, Fiber, Layer, Option, Scope } from "effect"
 import { TestClock } from "effect/testing"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
@@ -79,6 +80,23 @@ describe("location services", () => {
       expect(fixture.state).toEqual({ opened: 1, closed: 1 })
       yield* Scope.close(borrower, Exit.void)
       expect(fixture.state).toEqual({ opened: 1, closed: 1 })
+    }),
+  )
+
+  it.live("reloads healthy Locations and drops one whose directory was deleted", () =>
+    Effect.gen(function* () {
+      const kept = yield* locationAt()
+      const deleted = yield* tmpdirScoped()
+      const gone = Location.Ref.make({ directory: AbsolutePath.make(deleted.path) })
+      const fixture = host()
+      const locations = Context.get(yield* Layer.build(fixture.layer), LocationServiceMap.Service)
+      yield* boot(locations.get(kept))
+      yield* boot(locations.get(gone))
+      expect(fixture.state).toEqual({ opened: 2, closed: 0 })
+
+      yield* Effect.promise(() => fs.rm(deleted.path, { recursive: true, force: true }))
+      yield* locations.reload
+      expect(yield* locations.keys).toEqual([LocationServiceMap.canonical(kept)])
     }),
   )
 
